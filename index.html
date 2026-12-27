@@ -8,11 +8,11 @@
 <div class="layout"><aside class="card"><h2>Параметры</h2>
 <div class="field"><label for="metal">Максимальная находка металла</label><input id="metal" type="number" step="1" min="1" value="78000000"><div class="hint" id="metalHint"></div></div>
 <div class="field"><label for="capacity">Грузоподъёмность 1 БТ</label><input id="capacity" type="number" min="1" step="1" value="88070"><div class="hint" id="capHint"></div></div>
-<div class="field"><label for="fuel">Расход дейтерия на 1 БТ за полёт</label><input id="fuel" type="number" min="0" step="any" value="5"><p class="hint">Фактический расход на выбранном маршруте и скорости, не базовая характеристика корабля.</p></div>
+<div class="field"><label for="fuel">Потребление топлива БТ (из характеристик)</label><input id="fuel" type="number" min="0" step="any" value="30"><p class="hint">Укажи число из строки «Потребление топлива (дейтерий)» в описании БТ.</p></div><div class="field"><label for="speed">Скорость полёта, %</label><input id="speed" type="number" min="5" max="100" step="5" value="100"><p class="hint">Система та же, позиция 8 → 16, экспедиция 1 час.</p><div class="range" style="grid-template-columns:1fr;margin:12px 0 0"><div><span class="label">Расчётное потребление на один БТ</span><strong id="effectiveFuel">—</strong><span class="hint" id="fuelHint"></span></div></div></div>
 <details><summary>Настройки модели</summary><div class="advanced">
 <div class="field"><label for="p">Шанс максимального металла, %</label><input id="p" type="number" min="0" max="100" step="any" value="0.2"></div>
 <div class="field"><label for="q">Шанс чёрной дыры, %</label><input id="q" type="number" min="0" max="100" step="any" value="0.2"></div>
-<div class="field"><label for="k">Стоимость одного БТ, МСУ</label><input id="k" type="number" min="0" step="1" value="15000"></div></div></details>
+<div class="field"><label for="k">Стоимость одного БТ, МСУ</label><input id="k" type="number" min="0" step="1" value="15000"></div><div class="field"><label for="factor">Доп. множитель расхода, %</label><input id="factor" type="number" min="0" max="1000" step="any" value="100"><p class="hint">Оставь 100%, если скидки уже учтены в характеристиках БТ. Иначе укажи оставшийся процент расхода.</p></div></div></details>
 <p id="error" class="error" role="alert" hidden>Проверь исходные параметры: все значения должны быть корректными, а сумма вероятностей не выше 100%.</p>
 <div class="range" id="bounds"><div><span class="label">½ макс. мета</span><strong id="lo">—</strong><span class="hint">БТ</span></div><div><span class="label">Полный макс.</span><strong id="hi">—</strong><span class="hint">БТ</span></div></div>
 <button id="reset" class="secondary">Сбросить параметры</button>
@@ -25,33 +25,34 @@
 <div class="card"><h2>Оптимум и полный вывоз</h2><div class="scroll"><table><thead><tr><th>Параметр</th><th>Оптимум</th><th>Полный вывоз</th></tr></thead><tbody id="comparison"></tbody></table></div><div class="metrics"><div class="metric"><span class="label">Потеря прибыли при полном вывозе</span><strong id="lossPct" class="red"></strong><small id="lossAbsolute"></small></div><div class="metric"><span class="label">Экономия БТ в оптимуме</span><strong id="shipSave" class="green"></strong><small id="shipSavePct"></small></div></div></div>
 <div class="card"><h2>Расчёт выбранного флота</h2><div class="scroll"><table><tbody id="breakdown"></tbody></table></div></div>
 <div class="card"><h2>Сравнение количества БТ</h2><div class="scroll"><table><thead><tr><th>БТ</th><th>Грузоподъёмность</th><th>Прибыль, МСУ</th></tr></thead><tbody id="samples"></tbody></table></div></div>
-</section></div><p class="foot">Модель: размер максимальной находки равномерно распределён от 50% до 100% указанного максимума. Стоимость ресурсов: курс 3:2:1 (1 кристалл = 1,5 МСУ; 1 дейтерий = 3 МСУ). Прибыль = ожидаемый доход от максимального металла − ожидаемые потери БТ в чёрной дыре − расход топлива. Остальные события экспедиций не учитываются. Это математическое ожидание, не гарантия фактической прибыли.</p></main>
+</section></div><p class="foot">Модель: размер максимальной находки равномерно распределён от 50% до 100% указанного максимума. Стоимость ресурсов: курс 3:2:1 (1 кристалл = 1,5 МСУ; 1 дейтерий = 3 МСУ). Прибыль = ожидаемый доход от максимального металла − ожидаемые потери БТ в чёрной дыре − расход топлива. Остальные события экспедиций не учитываются. Это математическое ожидание, не гарантия фактической прибыли.</p><p class="foot">Топливо: расстояние 1.040, полёт туда и обратно уже включён в формулу. Расход на БТ = потребление × (1.040 / 35.000 × (1 + скорость / 100)² + 0,1). Расчёт приблизительный: округление времени полёта, дополнительные корабли и не включённые в характеристику модификаторы могут немного изменить фактическое потребление. <a style="color:var(--blue)" href="https://www.owiki.de/index.php/Treibstoff" target="_blank" rel="noopener">Формула расхода топлива</a>.</p></main>
 <script>
 'use strict';
-function model(m,c,f,p=.002,q=.002,k=15000){
+function fuelRates(base,speed,factor=100){const effective=base*factor/100;return {travel:effective*1040/35000*(1+speed/100)**2,hold:effective/10};}
+function model(m,c,f,p=.002,q=.002,k=15000,travel=f,hold=0){
  const lo=Math.ceil(m/2/c),hi=Math.ceil(m/c),cost=q*k+3*f;
- const calc=n=>{const cargo=n*c;const avg=cargo<=m/2?cargo:cargo>=m?m*.75:cargo-(cargo-m/2)**2/m;const income=p*avg,loss=q*k*n,deut=f*n,fuelCost=deut*3;return {n,cargo,avg,income,loss,deut,fuelCost,profit:income-loss-fuelCost}};
+ const calc=n=>{const cargo=n*c;const avg=cargo<=m/2?cargo:cargo>=m?m*.75:cargo-(cargo-m/2)**2/m;const income=p*avg,loss=q*k*n,deut=f*n,fuelCost=deut*3;return {n,cargo,avg,income,loss,deut,travelDeut:travel*n,holdDeut:hold*n,fuelCost,profit:income-loss-fuelCost}};
  const clamp=n=>Math.max(lo,Math.min(hi,n));
  const raw=p>0?m/c-cost*m/(2*p*c*c):lo;
  const opt=[lo,hi,clamp(Math.floor(raw)),clamp(Math.ceil(raw))].map(calc).reduce((a,b)=>a.profit>=b.profit?a:b);
  return {lo,hi,calc,opt,full:calc(hi)};
 }
 const $=id=>document.getElementById(id);
-const ids=['metal','capacity','fuel','p','q','k'];
-const defaults=['78000000','88070','5','0.2','0.2','15000'];
+const ids=['metal','capacity','fuel','p','q','k','speed','factor'];
+const defaults=['78000000','88070','30','0.2','0.2','15000','100','100'];
 const fmt=x=>Math.round(x).toLocaleString('de-DE');
 const pct=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
 const signed=x=>(x>0?'+':'')+fmt(x);
 const set=(id,v)=>$(id).textContent=v;
 const tr=(a,b,c,cls='')=>'<tr class="'+cls+'"><td>'+a+'</td><td>'+b+'</td>'+(c===undefined?'':'<td>'+c+'</td>')+'</tr>';
 let state=null;
-try{const saved=JSON.parse(localStorage.getItem('expedition-profit-v1'));if(Array.isArray(saved)&&saved.length===ids.length)ids.forEach((id,i)=>{$(id).value=saved[i]})}catch{}
+try{const saved=JSON.parse(localStorage.getItem('expedition-profit-v2'));if(Array.isArray(saved)&&saved.length===ids.length)ids.forEach((id,i)=>{$(id).value=saved[i]});else{const old=JSON.parse(localStorage.getItem('expedition-profit-v1'));if(Array.isArray(old)&&old.length===6)[0,1,3,4,5].forEach(i=>{$(ids[i]).value=old[i]})}}catch{}
 function refresh(){
- const fields=ids.map(id=>$(id));const vals=fields.map(el=>el.valueAsNumber);const [m,c,f,p,q,k]=vals;
+ const fields=ids.map(id=>$(id));const vals=fields.map(el=>el.valueAsNumber);const [m,c,base,p,q,k,speed,factor]=vals;const {travel,hold}=fuelRates(base,speed,factor);const f=travel+hold;
  const valid=fields.every(el=>el.value!==''&&el.validity.valid)&&vals.every(Number.isFinite)&&m>0&&c>0&&f>=0&&p>=0&&q>=0&&p+q<=100&&k>=0&&Number.isSafeInteger(Math.ceil(m/c))&&Number.isFinite(m*m)&&Number.isFinite(Math.ceil(m/c)*(k+3*f));
  $('error').hidden=valid;$('results').hidden=!valid;$('bounds').hidden=!valid;if(!valid){state=null;return}
- try{localStorage.setItem('expedition-profit-v1',JSON.stringify(fields.map(el=>el.value)))}catch{}
- state=model(m,c,f,p/100,q/100,k);set('metalHint',fmt(m)+' металла');set('capHint',fmt(c)+' ресурсов');
+ try{localStorage.setItem('expedition-profit-v2',JSON.stringify(fields.map(el=>el.value)))}catch{}
+ state=model(m,c,f,p/100,q/100,k,travel,hold);const dec=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:4});set('effectiveFuel',dec(f)+' дейта');set('fuelHint','Полёт '+dec(travel)+' + удержание '+dec(hold));set('metalHint',fmt(m)+' металла');set('capHint',fmt(c)+' ресурсов');
  set('lo',fmt(state.lo));set('hi',fmt(state.hi));set('minLabel',fmt(state.lo)+' БТ');set('maxLabel',fmt(state.hi)+' БТ');
  $('ships').min=state.lo;$('ships').max=state.hi;$('ships').value=state.opt.n;$('ships').disabled=state.lo===state.hi;
  render()
@@ -62,8 +63,8 @@ function render(){
  const diff=r.profit-full.profit;set('diff',signed(diff));$('diff').className=diff>=0?'green':'red';set('diffPct',full.profit>0?pct(diff/full.profit*100)+' от прибыли полного вывоза':'МСУ за экспедицию');
  set('lossPct',opt.profit>0?pct(Math.max(0,opt.profit-full.profit)/opt.profit*100):'—');set('lossAbsolute',fmt(Math.max(0,opt.profit-full.profit))+' МСУ за экспедицию');
  set('shipSave',fmt(hi-opt.n)+' БТ');set('shipSavePct',pct((hi-opt.n)/hi*100)+' меньше кораблей');
- $('comparison').innerHTML=tr('Количество БТ',fmt(opt.n),fmt(hi),'best')+tr('Грузоподъёмность',fmt(opt.cargo),fmt(full.cargo))+tr('Доход от макс. мета',fmt(opt.income),fmt(full.income))+tr('Потери от ЧД','−'+fmt(opt.loss),'−'+fmt(full.loss))+tr('Топливо, МСУ','−'+fmt(opt.fuelCost),'−'+fmt(full.fuelCost))+tr('Прибыль, МСУ',fmt(opt.profit),fmt(full.profit),'total');
- $('breakdown').innerHTML=tr('Грузоподъёмность',fmt(r.cargo))+tr('Средняя находка при макс. мете',fmt(r.avg))+tr('Стоимость флота, МСУ',fmt(n*Number($('k').value)))+tr('Расход дейтерия за полёт',fmt(r.deut))+tr('Доход от макс. мета, МСУ','+'+fmt(r.income))+tr('Потери от ЧД, МСУ','−'+fmt(r.loss))+tr('Топливо, МСУ','−'+fmt(r.fuelCost))+tr('Чистая прибыль, МСУ',fmt(r.profit),undefined,'total');
+ $('comparison').innerHTML=tr('Количество БТ',fmt(opt.n),fmt(hi),'best')+tr('Грузоподъёмность',fmt(opt.cargo),fmt(full.cargo))+tr('Доход от макс. мета',fmt(opt.income),fmt(full.income))+tr('Потери от ЧД','−'+fmt(opt.loss),'−'+fmt(full.loss))+tr('Расход дейтерия',fmt(opt.deut),fmt(full.deut))+tr('Топливо, МСУ','−'+fmt(opt.fuelCost),'−'+fmt(full.fuelCost))+tr('Прибыль, МСУ',fmt(opt.profit),fmt(full.profit),'total');
+ $('breakdown').innerHTML=tr('Грузоподъёмность',fmt(r.cargo))+tr('Средняя находка при макс. мете',fmt(r.avg))+tr('Стоимость флота, МСУ',fmt(n*Number($('k').value)))+tr('Дейтерий: перелёт туда-обратно',fmt(r.travelDeut))+tr('Дейтерий: удержание 1 час',fmt(r.holdDeut))+tr('Расход дейтерия всего (≈)',fmt(r.deut))+tr('Доход от макс. мета, МСУ','+'+fmt(r.income))+tr('Потери от ЧД, МСУ','−'+fmt(r.loss))+tr('Топливо, МСУ','−'+fmt(r.fuelCost))+tr('Чистая прибыль, МСУ',fmt(r.profit),undefined,'total');
  $('samples').innerHTML=[...new Set([lo,Math.round(lo+(hi-lo)*.25),Math.round((lo+hi)/2),Math.round(lo+(hi-lo)*.75),opt.n,n,hi])].sort((a,b)=>a-b).map(x=>{const z=calc(x);return tr(fmt(x)+(x===opt.n?' ★':''),fmt(z.cargo),fmt(z.profit),x===opt.n?'best':'')}).join('');
  draw()
 }
