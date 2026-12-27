@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>OGame — прибыль экспедиций</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1019;--panel:#131d2b;--line:#293749;--muted:#a3b2c5;--text:#eaf1fa;--green:#57e0af;--blue:#8ebeff;--red:#ffa0a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -30%,#253b58 0,transparent 58%),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1120px;margin:auto;padding:36px 22px 48px}header{margin-bottom:26px}header small{color:var(--blue);font-weight:750;letter-spacing:.08em}h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:7px 0 8px;letter-spacing:-.03em}h2{font-size:17px;margin:0 0 16px}p{margin:0;color:var(--muted)}.layout{display:grid;grid-template-columns: minmax(260px,340px) minmax(0,1fr);gap:18px;align-items:start}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 12px 30px #0002}.stack{display:grid;gap:18px;min-width:0}label{display:block;color:var(--muted);font-size:13px;font-weight:600;margin:0 0 6px}input[type=number]{display:block;width:100%;border:1px solid #405068;border-radius:9px;padding:11px 12px;font:inherit;font-weight:650;background:#0d1522;color:var(--text);outline:none}input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.field{margin-bottom:17px}.hint{font-size:12px;color:var(--muted);margin:5px 0 0}.range{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.range>div,.metric{min-width:0;background:#0d1624;border:1px solid #293849;padding:12px;border-radius:12px}.range strong{font-size:20px;display:block;margin:2px 0}.label{font-size:12px;color:var(--muted)}button{border:1px solid #486886;border-radius:9px;background:#223a53;color:#dcecff;padding:9px 13px;font:inherit;font-weight:650;cursor:pointer}button:hover{background:#304e6c}button.secondary{background:transparent;color:var(--muted)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.big{font-size:34px;font-weight:750;letter-spacing:-.04em}.green{color:var(--green)}.red{color:var(--red)}input[type=range]{width:100%;accent-color:var(--green);margin:18px 0 5px;cursor:pointer}.range-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.metric strong{display:block;font-size:clamp(19px,3vw,26px);font-weight:750;overflow-wrap:anywhere;letter-spacing:-.025em}.metric small{display:block;color:var(--muted);font-size:12px}.chart{width:100%;height:230px;display:block;margin:12px 0 3px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;padding:10px 0 10px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}th{font-size:12px;color:var(--muted);font-weight:600}tr:last-child td{border-bottom:0}tr.best td{color:var(--green);font-weight:700}.total td{font-weight:750}.error{color:var(--red);margin-top:10px}details{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}summary{cursor:pointer;color:var(--blue);font-weight:650;margin-bottom:12px}.advanced{display:grid;gap:12px}.advanced .field{margin:0}.foot{margin-top:20px;font-size:12px;line-height:1.7}.badge{display:inline-block;background:#123d32;color:var(--green);font-size:12px;border:1px solid #24604f;padding:3px 8px;border-radius:6px}.hidden,[hidden]{display:none!important}.neg{color:var(--red)}.pos{color:var(--green)}@media(max-width:780px){main{padding:22px 12px}.layout{grid-template-columns:1fr}.card{padding:17px}.chart{height:210px}}@media(max-width:420px){.metrics{grid-template-columns:1fr}.range strong{font-size:17px}.big{font-size:28px}th,td{font-size:12px}.chart{height:190px}}
+</style></head>
+<body><main><header><small>OGAME / ЭКСПЕДИЦИИ</small><h1>Калькулятор прибыли экспедиций</h1><p>Оптимальное число больших транспортов с учётом максимального металла, чёрных дыр и топлива.</p></header>
+<div class="layout"><aside class="card"><h2>Параметры</h2>
+<div class="field"><label for="metal">Максимальная находка металла</label><input id="metal" type="number" step="1" min="1" value="78000000"><div class="hint" id="metalHint"></div></div>
+<div class="field"><label for="capacity">Грузоподъёмность 1 БТ</label><input id="capacity" type="number" min="1" step="1" value="88070"><div class="hint" id="capHint"></div></div>
+<div class="field"><label for="fuel">Расход дейтерия на 1 БТ за полёт</label><input id="fuel" type="number" min="0" step="any" value="5"><p class="hint">Фактический расход на выбранном маршруте и скорости, не базовая характеристика корабля.</p></div>
+<details><summary>Настройки модели</summary><div class="advanced">
+<div class="field"><label for="p">Шанс максимального металла, %</label><input id="p" type="number" min="0" max="100" step="any" value="0.2"></div>
+<div class="field"><label for="q">Шанс чёрной дыры, %</label><input id="q" type="number" min="0" max="100" step="any" value="0.2"></div>
+<div class="field"><label for="k">Стоимость одного БТ, МСУ</label><input id="k" type="number" min="0" step="1" value="15000"></div></div></details>
+<p id="error" class="error" role="alert" hidden>Проверь исходные параметры: все значения должны быть корректными, а сумма вероятностей не выше 100%.</p>
+<div class="range" id="bounds"><div><span class="label">½ макс. мета</span><strong id="lo">—</strong><span class="hint">БТ</span></div><div><span class="label">Полный макс.</span><strong id="hi">—</strong><span class="hint">БТ</span></div></div>
+<button id="reset" class="secondary">Сбросить параметры</button>
+</aside><section class="stack" id="results" aria-label="Результаты расчёта">
+<div class="card"><div class="row"><div><label for="ships">Количество БТ</label><div class="big" id="shipCount">—</div></div><button id="optimal">Выбрать оптимум</button></div>
+<input id="ships" type="range" min="443" max="886" step="1" value="773" aria-label="Количество БТ"><div class="range-labels"><span id="minLabel"></span><span id="maxLabel"></span></div>
+<div class="metrics"><div class="metric"><span class="label">Ожидаемая прибыль за экспедицию</span><strong id="profit" class="green"></strong><small>МСУ</small></div><div class="metric"><span class="label">Разница с полным вывозом</span><strong id="diff"></strong><small id="diffPct"></small></div></div>
+<canvas id="chart" class="chart" role="img" aria-label="График ожидаемой прибыли в зависимости от числа БТ"></canvas><p class="hint">Зелёная кривая — прибыль; вертикальный пунктир — оптимум, светлая точка — выбранный флот.</p>
+</div>
+<div class="card"><h2>Оптимум и полный вывоз</h2><div class="scroll"><table><thead><tr><th>Параметр</th><th>Оптимум</th><th>Полный вывоз</th></tr></thead><tbody id="comparison"></tbody></table></div><div class="metrics"><div class="metric"><span class="label">Потеря прибыли при полном вывозе</span><strong id="lossPct" class="red"></strong><small id="lossAbsolute"></small></div><div class="metric"><span class="label">Экономия БТ в оптимуме</span><strong id="shipSave" class="green"></strong><small id="shipSavePct"></small></div></div></div>
+<div class="card"><h2>Расчёт выбранного флота</h2><div class="scroll"><table><tbody id="breakdown"></tbody></table></div></div>
+<div class="card"><h2>Сравнение количества БТ</h2><div class="scroll"><table><thead><tr><th>БТ</th><th>Грузоподъёмность</th><th>Прибыль, МСУ</th></tr></thead><tbody id="samples"></tbody></table></div></div>
+</section></div><p class="foot">Модель: размер максимальной находки равномерно распределён от 50% до 100% указанного максимума. Стоимость ресурсов: курс 3:2:1 (1 кристалл = 1,5 МСУ; 1 дейтерий = 3 МСУ). Прибыль = ожидаемый доход от максимального металла − ожидаемые потери БТ в чёрной дыре − расход топлива. Остальные события экспедиций не учитываются. Это математическое ожидание, не гарантия фактической прибыли.</p></main>
+<script>
+'use strict';
+function model(m,c,f,p=.002,q=.002,k=15000){
+ const lo=Math.ceil(m/2/c),hi=Math.ceil(m/c),cost=q*k+3*f;
+ const calc=n=>{const cargo=n*c;const avg=cargo<=m/2?cargo:cargo>=m?m*.75:cargo-(cargo-m/2)**2/m;const income=p*avg,loss=q*k*n,deut=f*n,fuelCost=deut*3;return {n,cargo,avg,income,loss,deut,fuelCost,profit:income-loss-fuelCost}};
+ const clamp=n=>Math.max(lo,Math.min(hi,n));
+ const raw=p>0?m/c-cost*m/(2*p*c*c):lo;
+ const opt=[lo,hi,clamp(Math.floor(raw)),clamp(Math.ceil(raw))].map(calc).reduce((a,b)=>a.profit>=b.profit?a:b);
+ return {lo,hi,calc,opt,full:calc(hi)};
+}
+const $=id=>document.getElementById(id);
+const ids=['metal','capacity','fuel','p','q','k'];
+const defaults=['78000000','88070','5','0.2','0.2','15000'];
+const fmt=x=>Math.round(x).toLocaleString('de-DE');
+const pct=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+const signed=x=>(x>0?'+':'')+fmt(x);
+const set=(id,v)=>$(id).textContent=v;
+const tr=(a,b,c,cls='')=>'<tr class="'+cls+'"><td>'+a+'</td><td>'+b+'</td>'+(c===undefined?'':'<td>'+c+'</td>')+'</tr>';
+let state=null;
+try{const saved=JSON.parse(localStorage.getItem('expedition-profit-v1'));if(Array.isArray(saved)&&saved.length===ids.length)ids.forEach((id,i)=>{$(id).value=saved[i]})}catch{}
+function refresh(){
+ const fields=ids.map(id=>$(id));const vals=fields.map(el=>el.valueAsNumber);const [m,c,f,p,q,k]=vals;
+ const valid=fields.every(el=>el.value!==''&&el.validity.valid)&&vals.every(Number.isFinite)&&m>0&&c>0&&f>=0&&p>=0&&q>=0&&p+q<=100&&k>=0&&Number.isSafeInteger(Math.ceil(m/c))&&Number.isFinite(m*m)&&Number.isFinite(Math.ceil(m/c)*(k+3*f));
+ $('error').hidden=valid;$('results').hidden=!valid;$('bounds').hidden=!valid;if(!valid){state=null;return}
+ try{localStorage.setItem('expedition-profit-v1',JSON.stringify(fields.map(el=>el.value)))}catch{}
+ state=model(m,c,f,p/100,q/100,k);set('metalHint',fmt(m)+' металла');set('capHint',fmt(c)+' ресурсов');
+ set('lo',fmt(state.lo));set('hi',fmt(state.hi));set('minLabel',fmt(state.lo)+' БТ');set('maxLabel',fmt(state.hi)+' БТ');
+ $('ships').min=state.lo;$('ships').max=state.hi;$('ships').value=state.opt.n;$('ships').disabled=state.lo===state.hi;
+ render()
+}
+function render(){
+ if(!state)return;const {lo,hi,opt,full,calc}=state;const n=Number($('ships').value);const r=calc(n);
+ set('shipCount',fmt(n)+' БТ');set('profit',fmt(r.profit));$('profit').className=r.profit>=0?'green':'red';
+ const diff=r.profit-full.profit;set('diff',signed(diff));$('diff').className=diff>=0?'green':'red';set('diffPct',full.profit>0?pct(diff/full.profit*100)+' от прибыли полного вывоза':'МСУ за экспедицию');
+ set('lossPct',opt.profit>0?pct(Math.max(0,opt.profit-full.profit)/opt.profit*100):'—');set('lossAbsolute',fmt(Math.max(0,opt.profit-full.profit))+' МСУ за экспедицию');
+ set('shipSave',fmt(hi-opt.n)+' БТ');set('shipSavePct',pct((hi-opt.n)/hi*100)+' меньше кораблей');
+ $('comparison').innerHTML=tr('Количество БТ',fmt(opt.n),fmt(hi),'best')+tr('Грузоподъёмность',fmt(opt.cargo),fmt(full.cargo))+tr('Доход от макс. мета',fmt(opt.income),fmt(full.income))+tr('Потери от ЧД','−'+fmt(opt.loss),'−'+fmt(full.loss))+tr('Топливо, МСУ','−'+fmt(opt.fuelCost),'−'+fmt(full.fuelCost))+tr('Прибыль, МСУ',fmt(opt.profit),fmt(full.profit),'total');
+ $('breakdown').innerHTML=tr('Грузоподъёмность',fmt(r.cargo))+tr('Средняя находка при макс. мете',fmt(r.avg))+tr('Стоимость флота, МСУ',fmt(n*Number($('k').value)))+tr('Расход дейтерия за полёт',fmt(r.deut))+tr('Доход от макс. мета, МСУ','+'+fmt(r.income))+tr('Потери от ЧД, МСУ','−'+fmt(r.loss))+tr('Топливо, МСУ','−'+fmt(r.fuelCost))+tr('Чистая прибыль, МСУ',fmt(r.profit),undefined,'total');
+ $('samples').innerHTML=[...new Set([lo,Math.round(lo+(hi-lo)*.25),Math.round((lo+hi)/2),Math.round(lo+(hi-lo)*.75),opt.n,n,hi])].sort((a,b)=>a-b).map(x=>{const z=calc(x);return tr(fmt(x)+(x===opt.n?' ★':''),fmt(z.cargo),fmt(z.profit),x===opt.n?'best':'')}).join('');
+ draw()
+}
+function draw(){
+ if(!state||$('results').hidden)return;const canvas=$('chart'),rect=canvas.getBoundingClientRect();if(!rect.width)return;
+ const dpr=window.devicePixelRatio||1;canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.height*dpr);const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+ const w=rect.width,h=rect.height;const {lo,hi,opt,full,calc}=state;
+ const n=Number($('ships').value),r=calc(n);const values=Array.from({length:101},(_,i)=>calc(lo+(hi-lo)*i/100).profit);
+ const lower=Math.min(...values,opt.profit,full.profit),upper=Math.max(...values,opt.profit,full.profit);const span=Math.max(upper-lower,1);const ymin=lower-span*.08,ymax=upper+span*.1;
+ ctx.font='11px system-ui';const left=Math.max(64,ctx.measureText(fmt(ymin)).width+12,ctx.measureText(fmt(ymax)).width+12),right=15,top=16,bottom=29;
+ const x=a=>left+(a-lo)/Math.max(1,hi-lo)*(w-left-right),y=a=>top+(ymax-a)/(ymax-ymin)*(h-top-bottom);
+ ctx.lineWidth=1;ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillStyle='#a3b2c5';for(let i=0;i<5;i++){const val=ymin+(ymax-ymin)*i/4;ctx.strokeStyle='#293749';ctx.beginPath();ctx.moveTo(left,y(val));ctx.lineTo(w-right,y(val));ctx.stroke();ctx.fillText(fmt(val),left-8,y(val))}
+ ctx.textAlign='center';ctx.textBaseline='top';[0,.25,.5,.75,1].forEach(t=>{if(hi===lo&&t>0)return;const a=lo+(hi-lo)*t;ctx.fillText(fmt(a),Math.min(w-25,Math.max(left,x(a))),h-bottom+8)});
+ ctx.beginPath();ctx.moveTo(x(lo),y(ymin));values.forEach((v,i)=>ctx.lineTo(x(lo+(hi-lo)*i/100),y(v)));ctx.lineTo(x(hi),y(ymin));ctx.closePath();ctx.fillStyle='#57e0af18';ctx.fill();
+ ctx.beginPath();values.forEach((v,i)=>i?ctx.lineTo(x(lo+(hi-lo)*i/100),y(v)):ctx.moveTo(x(lo),y(v)));ctx.strokeStyle='#57e0af';ctx.lineWidth=2.5;ctx.stroke();
+ ctx.setLineDash([4,4]);ctx.strokeStyle='#57e0af99';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x(opt.n),top);ctx.lineTo(x(opt.n),h-bottom);ctx.stroke();ctx.setLineDash([]);
+ ctx.beginPath();ctx.arc(x(n),y(r.profit),5,0,Math.PI*2);ctx.fillStyle='#eaf1fa';ctx.fill();ctx.strokeStyle='#57e0af';ctx.lineWidth=2;ctx.stroke();
+}
+ids.forEach(id=>$(id).addEventListener('input',refresh));$('ships').addEventListener('input',render);
+$('optimal').addEventListener('click',()=>{if(state){$('ships').value=state.opt.n;render()}});
+$('reset').addEventListener('click',()=>{ids.forEach((id,i)=>{$(id).value=defaults[i]});refresh()});
+window.addEventListener('resize',draw);refresh();
+</script></body></html>
