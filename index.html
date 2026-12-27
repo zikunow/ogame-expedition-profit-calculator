@@ -42,7 +42,7 @@ const ids=['metal','capacity','fuel','p','q','k','speed','factor'];
 const defaults=['78000000','88070','30','0.2','0.2','15000','100','100'];
 const fmt=x=>Math.round(x).toLocaleString('de-DE');
 const grouped=new Set(['metal','capacity','k']);
-function rawGrouped(value){const s=String(value).trim();return /^[\d.\s]+$/.test(s)?s.replace(/[.\s]/g,''):''}
+function rawGrouped(value){const s=String(value).trim();return /^[\d.,\s]+$/.test(s)?s.replace(/[.,\s]/g,''):''}
 function numeric(el){if(!grouped.has(el.id))return el.valueAsNumber;const raw=rawGrouped(el.value);return raw!==''?Number(raw):NaN}
 function groupText(raw){return raw.replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
 function formatGrouped(el,preserve=false){
