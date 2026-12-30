@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Планировщик шахт OGame</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101317; color: #eef0f3; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1050px, 100% - 32px); margin: 40px auto 56px; }
+h1 { margin: 0 0 20px; font-size: clamp(24px, 5vw, 36px); letter-spacing: -.035em; }
+h2 { font-size: 17px; margin: 0 0 12px; }
+form, .results { background: #191e24; border: 1px solid #303844; border-radius: 12px; padding: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+.grid + .grid, .section { margin-top: 16px; }
+label { display: grid; gap: 5px; font-size: 13px; color: #c4cbd4; }
+input, select, button { font: inherit; }
+input:not([type=checkbox]), select { width: 100%; padding: 8px; border: 1px solid #444f5c; border-radius: 6px; background: #101317; color: #eef0f3; }
+:focus-visible { outline: 2px solid #9de0c0; outline-offset: 3px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 16px; }
+.check { display: flex; align-items: center; gap: 8px; }
+.check input { accent-color: #9de0c0; width: 17px; height: 17px; margin: 0; }
+button { cursor: pointer; border: 0; border-radius: 7px; background: #9de0c0; color: #0c251a; padding: 9px 16px; font-weight: 720; }
+p { line-height: 1.5; }
+.muted { color: #bac3ce; font-size: 13px; }
+.results { margin-top: 16px; }
+.results p { margin: 0 0 12px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 8px; border-bottom: 1px solid #303844; text-align: left; }
+th { color: #c4cbd4; font-weight: 600; }
+.num { text-align: right; white-space: nowrap; }
+td small { display: block; color: #bac3ce; }
+tr:first-child td { background: #24352f; }
+tbody tr:last-child td { border-bottom: 0; }
+details { margin-top: 16px; }
+details a { color: #9de0c0; }
+#raceHint:empty { display: none; }
+@media (max-width: 640px) { main { margin-top: 20px; } form, .results { padding: 12px; } th, td { padding: 8px 6px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Планировщик шахт OGame</h1>
+<form id="settings">
+  <h2>Планета</h2>
+  <div class="grid">
+    <label>Металл<input name="metal" type="number" min="0" max="200" value="35" required></label>
+    <label>Кристалл<input name="crystal" type="number" min="0" max="200" value="28" required></label>
+    <label>Дейтерий<input name="deut" type="number" min="0" max="200" value="30" required></label>
+    <label>Позиция<input name="position" type="number" min="1" max="15" value="8" required></label>
+    <label>Макс. температура, °C<input name="temperature" type="number" min="-200" max="360" value="54" required></label>
+    <label>Скорость эко<input name="economy" type="number" min="1" max="100" value="10" required></label>
+  </div>
+  <div class="grid">
+    <label>Раса<select name="race"><option value="humans">Люди</option><option value="rocktal">Рок’талы</option><option value="mecha">Мехи</option><option value="kaelesh">Кейлеши</option><option value="none">Без расы</option></select></label>
+    <label>Класс<select name="playerClass"><option value="discoverer">Исследователь</option><option value="collector">Коллекционер</option><option value="general">Генерал</option><option value="none">Без класса</option></select></label>
+    <label>Офицеры<select name="officers"><option value="full">Все офицеры</option><option value="geo">Только Геолог</option><option value="none">Без Геолога</option></select></label>
+    <label>Плазменная технология<input name="plasma" type="number" min="0" max="200" value="13" required></label>
+    <label>Одинаковых планет<input name="planets" type="number" min="1" max="50" value="12" required></label>
+    <label>Шагов<select name="steps"><option>5</option><option>10</option><option selected>20</option><option>30</option><option>50</option></select></label>
+  </div>
+  <section class="section" aria-labelledby="buildingsTitle">
+    <h2 id="buildingsTitle">Добывающие здания ФЖ</h2>
+    <div id="buildings" class="grid"></div>
+    <p id="raceHint" class="muted"></p>
+  </section>
+  <div class="controls">
+    <label class="check"><input name="crawlers" type="checkbox">Гусеницы на максимуме</label>
+    <button type="submit">Рассчитать</button>
+  </div>
+</form>
+
+<section class="results" aria-labelledby="planTitle">
+  <h2 id="planTitle">Порядок апов</h2>
+  <p id="summary" class="muted" aria-live="polite"></p>
+  <div class="scroll" tabindex="0" aria-label="Таблица следующих улучшений">
+    <table>
+      <thead><tr><th scope="col">№</th><th scope="col">Ап</th><th scope="col">Шахты после апа</th><th scope="col" class="num">Цена, МСУ</th><th scope="col" class="num">Прирост, МСУ/сутки</th><th scope="col" class="num">Окупаемость</th></tr></thead>
+      <tbody id="plan"></tbody>
+    </table>
+  </div>
+  <details class="muted"><summary>Как считается</summary>
+    <p>На каждом шаге побеждает доступный ап с наименьшим сроком окупаемости: цена ÷ прирост суточной добычи. Курс МСУ — 3:2:1. Уровень в таблице меняется сразу, и следующий шаг считается заново.</p>
+    <p>Шахты и здания показаны для одной типовой планеты. Для плазмы цена указана один раз, а прирост — по всем планетам. При следующих расчётах плазмы предполагается, что остальные планеты повторяют план типовой.</p>
+    <p>Гусеницы считаются уже имеющимися. После апа шахты они автоматически заполняют новый лимит. Для Коллекционера учитывается разгон до 150%. Энергия считается достаточной. Требования для постройки, время стройки, бустеры, технологии ФЖ и затраты на гусеницы не учитываются. Мегалит и Центр исследований минералов используются как текущие скидки.</p>
+    <p>Формулы и сверка <a href="https://github.com/Ogeeon/proxyforgame/blob/main/docs/calculators/production-vs-ogame.md">ProxyForGame</a> · <a href="https://board.us.ogame.gameforge.com/index.php?thread%2F101985-ogame-player-classes%2F=">Классы OGame</a>.</p>
+  </details>
+</section>
+</main>
+<script>
+'use strict';
+
+const mines = [
+  { id: 'metal', name: 'Шахта металла', cost: [60, 15, 0], factor: 1.5 },
+  { id: 'crystal', name: 'Шахта кристалла', cost: [48, 24, 0], factor: 1.6 },
+  { id: 'deut', name: 'Синтезатор дейтерия', cost: [225, 75, 0], factor: 1.5 }
+];
+const plasma = { id: 'plasma', name: 'Плазменная технология', cost: [2000, 4000, 1000], factor: 2 };
+const raceBuildings = {
+  humans: [
+    { id: 'smelting', name: 'Высокоэнергетическая плавка', cost: [9000, 6000, 3000], factor: 1.5, bonus: [.015, 0, 0] },
+    { id: 'fusion', name: 'Термоядерное производство', cost: [50000, 25000, 15000], factor: 1.5, bonus: [0, .015, .01] }
+  ],
+  rocktal: [
+    { id: 'magma', name: 'Магматическая кузница', cost: [10000, 8000, 1000], factor: 1.4, bonus: [.02, 0, 0] },
+    { id: 'refinery', name: 'Кристаллический очистительный завод', cost: [85000, 44000, 25000], factor: 1.4, bonus: [0, .02, 0] },
+    { id: 'synth', name: 'Синтезатор дейтерия ФЖ', cost: [120000, 50000, 20000], factor: 1.4, bonus: [0, 0, .02] }
+  ],
+  mecha: [],
+  kaelesh: [],
+  none: []
+};
+const discounts = [
+  { id: 'megalith', name: 'Мегалит (скидка на здания ФЖ)' },
+  { id: 'mineral', name: 'Центр исследований минералов (скидка на шахты)' }
+];
+const positionMetal = { 6: 1.17, 7: 1.23, 8: 1.35, 9: 1.23, 10: 1.17 };
+const positionCrystal = { 1: 1.4, 2: 1.3, 3: 1.2 };
+const weights = [1, 1.5, 3];
+const asMsu = values => values.reduce((total, value, index) => total + value * weights[index], 0);
+const format = (n, digits = 0) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: digits }).format(n).replace(/[\u00a0\u202f]/g, '.');
+
+function crawlerStats(state, settings) {
+  const collector = settings.playerClass === 'collector';
+  const sum = mines.reduce((total, mine) => total + state[mine.id], 0);
+  const geologist = settings.officers !== 'none';
+  const count = settings.crawlers ? Math.floor(8 * sum * (collector && geologist ? 1.1 : 1) + 1e-10) : 0;
+  return { count, bonus: Math.min(.5, count * (collector ? .00045 : .0002)) };
+}
+
+function production(state, settings) {
+  const bases = [30 * (positionMetal[settings.position] ?? 1), 20 * (positionCrystal[settings.position] ?? 1), 10 * (1.44 - .004 * settings.temperature)];
+  const officer = { full: .12, geo: .10, none: 0 }[settings.officers];
+  const playerClass = settings.playerClass === 'collector' ? .25 : 0;
+  const crawler = crawlerStats(state, settings).bonus;
+  return mines.map((mine, index) => {
+    const level = state[mine.id];
+    const base = bases[index] * level * 1.1 ** level * settings.economy * 24;
+    const buildings = raceBuildings[settings.race].reduce((bonus, building) => bonus + state[building.id] * building.bonus[index], 0);
+    const research = state.plasma * [.01, .0066, .0033][index];
+    return base * (1 + officer + playerClass + crawler + buildings + research);
+  });
+}
+
+function upgradeCost(item, level, state, settings) {
+  const lifeform = Boolean(item.bonus);
+  const discount = settings.race !== 'rocktal' ? 0
+    : lifeform ? Math.min(.5, state.megalith * .01)
+    : item.id === 'plasma' ? 0 : Math.min(.5, state.mineral * .005);
+  return item.cost.map(value => Math.floor(Math.floor(value * item.factor ** (level - 1) * (lifeform ? level : 1) + 1e-9) * (1 - discount) + 1e-9));
+}
+
+function planUpgrades(initial, settings) {
+  let state = { ...initial };
+  const items = [...mines, ...raceBuildings[settings.race], plasma];
+  const plan = [];
+  for (let step = 0; step < settings.steps; step++) {
+    const previous = production(state, settings);
+    const candidates = items.map(item => {
+      const from = state[item.id];
+      const next = { ...state, [item.id]: from + 1 };
+      const count = item.id === 'plasma' ? settings.planets : 1;
+      const gain = production(next, settings).map((value, index) => (value - previous[index]) * count);
+      const cost = upgradeCost(item, from + 1, state, settings);
+      const days = asMsu(gain) > 0 ? asMsu(cost) / asMsu(gain) : Infinity;
+      return { item, from, next, cost, gain, days };
+    });
+    candidates.sort((a, b) => a.days - b.days);
+    const best = candidates[0];
+    if (!Number.isFinite(best.days)) break;
+    plan.push(best);
+    state = best.next;
+  }
+  return plan;
+}
+
+const form = document.getElementById('settings');
+const blocks = document.getElementById('buildings');
+const raceHint = document.getElementById('raceHint');
+const levelsByRace = {};
+
+function saveBuildingLevels() {
+  const race = blocks.dataset.race;
+  if (!race) return;
+  levelsByRace[race] = Object.fromEntries([...blocks.querySelectorAll('input')].map(input => [input.name, input.value]));
+}
+
+function renderBuildings() {
+  saveBuildingLevels();
+  const race = form.elements.race.value;
+  const buildings = raceBuildings[race];
+  blocks.dataset.race = race;
+  blocks.replaceChildren();
+  raceHint.textContent = buildings.length ? '' : 'У этой расы нет зданий с прямым бонусом к добыче металла, кристалла или дейтерия.';
+  for (const building of [...buildings, ...(race === 'rocktal' ? discounts : [])]) {
+    const label = document.createElement('label');
+    label.textContent = building.name;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.name = building.id;
+    input.min = '0';
+    input.max = '200';
+    input.required = true;
+    input.value = levelsByRace[race]?.[building.id] ?? '0';
+    label.append(input);
+    blocks.append(label);
+  }
+}
+
+function renderPlan() {
+  const data = Object.fromEntries(new FormData(form));
+  const readNumber = id => Number(data[id]);
+  const settings = { race: data.race, playerClass: data.playerClass, officers: data.officers, crawlers: data.crawlers === 'on' };
+  for (const key of ['position', 'temperature', 'economy', 'planets', 'steps']) settings[key] = readNumber(key);
+  const initial = Object.fromEntries([...mines, plasma, ...raceBuildings[settings.race], ...discounts].map(item => [item.id, Number(data[item.id] ?? 0)]));
+  const stats = crawlerStats(initial, settings);
+  const daily = asMsu(production(initial, settings));
+  const crawlerText = settings.crawlers ? ' · ' + format(stats.count) + ' активных гусениц (+' + format(100 * stats.bonus, 2) + '%)' : '';
+  document.getElementById('summary').textContent = 'Сейчас на планету: ' + format(daily) + ' МСУ/сутки' + crawlerText + '.';
+  const list = document.getElementById('plan');
+  list.replaceChildren();
+  for (const [index, step] of planUpgrades(initial, settings).entries()) {
+    const row = list.insertRow();
+    const isPlasma = step.item.id === 'plasma';
+    const values = [index + 1, step.item.name + ' ' + step.from + ' → ' + (step.from + 1),
+      mines.map(mine => step.next[mine.id]).join('-'), format(asMsu(step.cost), 1),
+      '+' + format(asMsu(step.gain)), step.days >= 1 ? format(step.days, 1) + ' дн.' : format(step.days * 24, 2) + ' ч'];
+    for (const [column, value] of values.entries()) {
+      const cell = row.insertCell();
+      cell.textContent = value;
+      if (column >= 3) cell.className = 'num';
+      if (column === 3) cell.title = step.cost.map((amount, i) => ['Металл', 'Кристалл', 'Дейтерий'][i] + ': ' + format(amount)).join(' · ');
+      if (column === 4 && isPlasma) {
+        const scope = document.createElement('small');
+        scope.textContent = 'все планеты';
+        cell.append(scope);
+      }
+    }
+  }
+}
+
+form.elements.race.addEventListener('change', renderBuildings);
+form.addEventListener('submit', event => { event.preventDefault(); renderPlan(); });
+renderBuildings();
+renderPlan();
+</script>
+</body>
+</html>
