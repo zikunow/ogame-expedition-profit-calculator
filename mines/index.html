@@ -105,7 +105,7 @@ details a { color: #9de0c0; }
   </div>
   <details class="muted"><summary>Как считается</summary>
     <p>На каждом шаге побеждает доступный ап с наименьшим сроком окупаемости: цена ÷ прирост суточной добычи. Курс МСУ — 3:2:1. Уровень в таблице меняется сразу, и следующий шаг считается заново.</p>
-    <p>Шахты и здания показаны для одной типовой планеты. Для плазмы и технологий ФЖ показана цена одного исследования и прирост по всему аккаунту. Введённые уровни технологий считаются одинаковыми на всех планетах в начале. Каждый шаг ФЖ повышает уровень на одной планете. Для шахт и зданий остальные планеты повторяют развитие типовой.</p>
+    <p>План строится для одной типовой планеты. Шахты, здания и технологии ФЖ повторяются на всех одинаковых планетах, поэтому каждый их ап показан один раз, с ценой и приростом на одну планету. Бонусы технологий ФЖ со всех планет складываются. Для плазмы показаны цена одного исследования и прирост по всему аккаунту.</p>
     <p>Гусеницы считаются уже имеющимися. После апа шахты они автоматически заполняют новый лимит. Для Коллекционера учитывается разгон до 150%. Энергия считается достаточной. Требования для постройки, время стройки, бустеры и затраты на гусеницы не учитываются. Мегалит и Центр исследований минералов используются как текущие скидки.</p>
     <p>Формулы и сверка <a href="https://github.com/Ogeeon/proxyforgame/blob/main/docs/calculators/production-vs-ogame.md">ProxyForGame</a> · <a href="https://board.us.ogame.gameforge.com/index.php?thread%2F101985-ogame-player-classes%2F=">Классы OGame</a>.</p>
   </details>
@@ -179,7 +179,7 @@ const format = (n, digits = 0) => new Intl.NumberFormat('ru-RU', { maximumFracti
 function researchEffects(state, settings) {
   const effects = { resources: [0, 0, 0], collector: 0, crawler: 0 };
   for (const tech of settings.research ?? []) {
-    const levels = state[tech.id] * settings.researchAmp;
+    const levels = state[tech.id] * settings.planets * settings.researchAmp;
     if (tech.collectorEnhancement) effects.collector += levels * .002;
     if (tech.crawlerEnhancement) effects.crawler += levels * .001;
     tech.bonus.forEach((value, index) => { effects.resources[index] += value * levels; });
@@ -231,11 +231,10 @@ function planUpgrades(initial, settings) {
   for (let step = 0; step < settings.steps; step++) {
     const previous = production(state, settings);
     const candidates = items.map(item => {
-      // Identical at the start; buy the lowest remaining copy of a technology first.
-      const current = state[item.id];
-      const from = item.research ? Math.floor(current / settings.planets) : current;
-      const next = { ...state, [item.id]: current + 1 };
-      const count = item.research || item.id === 'plasma' ? settings.planets : 1;
+      const from = state[item.id];
+      const next = { ...state, [item.id]: from + 1 };
+      // Plasma is purchased once. Other costs and gains are per planet.
+      const count = item.id === 'plasma' ? settings.planets : 1;
       const gain = production(next, settings).map((value, index) => (value - previous[index]) * count);
       const cost = upgradeCost(item, from + 1, state, settings);
       const days = asMsu(gain) > 0 ? asMsu(cost) / asMsu(gain) : Infinity;
@@ -318,7 +317,7 @@ function syncResearchPanel() {
   document.getElementById('researchCentreName').textContent = centre ?? 'Исследовательское здание ФЖ';
   form.elements.researchCentre.disabled = !centre;
   const discount = centre ? Math.min(25, Number(form.elements.researchCentre.value) * .25) : 0;
-  document.getElementById('lfHint').textContent = 'Скидка на исследования: ' + format(discount, 2) + '%. Выбери одну технологию на слот и укажи её текущий уровень.';
+  document.getElementById('lfHint').textContent = 'Скидка на исследования: ' + format(discount, 2) + '%. Выбери одну технологию на слот и укажи её уровень на типовой планете.';
 }
 const levelsByRace = {};
 
@@ -359,7 +358,7 @@ function renderPlan() {
   settings.researchAmp = 1 + Number(data.researchBoost ?? 0) / 100;
   settings.researchDiscount = Math.min(.25, Number(data.researchCentre ?? 0) * .0025);
   const initial = Object.fromEntries([...mines, plasma, ...raceBuildings[settings.race], ...discounts].map(item => [item.id, Number(data[item.id] ?? 0)]));
-  for (const tech of settings.research) initial[tech.id] = readNumber(tech.id + 'Level') * settings.planets;
+  for (const tech of settings.research) initial[tech.id] = readNumber(tech.id + 'Level');
   const stats = crawlerStats(initial, settings);
   const daily = asMsu(production(initial, settings));
   const crawlerText = settings.crawlers ? ' · ' + format(stats.count) + ' активных гусениц (+' + format(100 * stats.bonus, 2) + '%)' : '';
@@ -368,7 +367,7 @@ function renderPlan() {
   list.replaceChildren();
   for (const [index, step] of planUpgrades(initial, settings).entries()) {
     const row = list.insertRow();
-    const accountWide = step.item.research || step.item.id === 'plasma';
+    const accountWide = step.item.id === 'plasma';
     const values = [index + 1, step.item.name + ' ' + step.from + ' → ' + (step.from + 1),
       mines.map(mine => step.next[mine.id]).join('-'), format(asMsu(step.cost), 1),
       '+' + format(asMsu(step.gain)), step.days >= 1 ? format(step.days, 1) + ' дн.' : format(step.days * 24, 2) + ' ч'];
@@ -377,12 +376,6 @@ function renderPlan() {
       cell.textContent = value;
       if (column >= 3) cell.className = 'num';
       if (column === 3) cell.title = step.cost.map((amount, i) => ['Металл', 'Кристалл', 'Дейтерий'][i] + ': ' + format(amount)).join(' · ');
-      if (column === 1 && step.item.research && settings.planets > 1) {
-        const scope = document.createElement('small');
-        const count = step.next[step.item.id] % settings.planets || settings.planets;
-        scope.textContent = count + ' из ' + settings.planets + ' на уровне ' + (step.from + 1);
-        cell.append(scope);
-      }
       if (column === 4 && accountWide) {
         const scope = document.createElement('small');
         scope.textContent = 'все планеты';
